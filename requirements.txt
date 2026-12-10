@@ -1,0 +1,5 @@
+jupyterlab==4.2.5
+requests==2.32.3
+kafka-python==2.0.2
+minio==7.2.10
+pyarrow==17.0.0

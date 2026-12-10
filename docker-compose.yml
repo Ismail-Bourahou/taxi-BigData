@@ -1,0 +1,182 @@
+name: taxi-bigdata
+
+services:
+
+  # ==========================
+  # SPARK MASTER
+  # ==========================
+  spark-master:
+    image: taxi-spark:3.5.1
+    pull_policy: never
+
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+
+    ports:
+      - "127.0.0.1:8081:8080"
+
+    networks:
+      - taxi-network
+
+  # ==========================
+  # SPARK WORKER
+  # ==========================
+  spark-worker:
+    image: taxi-spark:3.5.1
+    pull_policy: never
+
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --cores
+      - "2"
+      - --memory
+      - 2g
+      - spark://spark-master:7077
+
+    depends_on:
+      - spark-master
+
+    ports:
+      - "127.0.0.1:8082:8081"
+
+    volumes:
+      - ./data:/workspace/data
+
+    networks:
+      - taxi-network
+    environment:
+      SPARK_WORKER_OPTS: >-
+        -Dspark.worker.cleanup.enabled=true
+        -Dspark.worker.cleanup.interval=60
+        -Dspark.worker.cleanup.appDataTtl=300
+
+  # ==========================
+  # JUPYTER NOTEBOOK
+  # ==========================
+  notebook:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: taxi-spark:3.5.1
+
+    command:
+      - jupyter
+      - lab
+      - --ip=0.0.0.0
+      - --port=8888
+      - --no-browser
+      - --allow-root
+      - --ServerApp.root_dir=/workspace
+      - --IdentityProvider.token=
+      - --LabApp.extension_manager=readonly
+
+    environment:
+      MINIO_ROOT_USER: "${minio_user:?minio_user requis dans .env}"
+      MINIO_ROOT_PASSWORD: "${minio_psw:?minio_psw requis dans .env}"
+      PYTHONPATH: /opt/spark/python/lib/pyspark.zip:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8888/api/contents', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT:-8890}:8888"
+      - "127.0.0.1:${SPARK_UI_PORT:-4041}:4040"
+
+    volumes:
+      - ./notebooks:/workspace/notebooks
+      - ./data:/workspace/data
+      - spark-dependencies:/root/.ivy2
+
+    depends_on:
+      - spark-master
+      - spark-worker
+      - kafka
+      - minio
+
+    networks:
+      - taxi-network
+
+  # ==========================
+  # APACHE KAFKA
+  # ==========================
+  kafka:
+    image: apache/kafka:3.8.0
+
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx1g"
+
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+    networks:
+      - taxi-network
+
+  # ==========================
+  # MINIO
+  # ==========================
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:33c0bd052ced5ed23feb802e08c43dc241129ceeccec4182be87fdfb7cccfcf7
+
+    command: server /data --console-address ":9001"
+
+    environment:
+      MINIO_ROOT_USER: "${minio_user:?minio_user requis dans .env}"
+      MINIO_ROOT_PASSWORD: "${minio_psw:?minio_psw requis dans .env}"
+
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9010}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9011}:9001"
+
+    volumes:
+      - minio-data:/data
+
+    networks:
+      - taxi-network
+
+# ==========================
+# NETWORK
+# ==========================
+networks:
+  taxi-network:
+    driver: bridge
+
+# ==========================
+# VOLUMES
+# ==========================
+volumes:
+  kafka-data:
+  minio-data:
+  spark-dependencies:

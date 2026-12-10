@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+.Trash-*/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+.aws/
+*.key
+*.pem
+
+# Local datasets and generated tables (keep data/reference)
+/data/raw/
+/data/bronze/
+/data/silver/
+/data/gold/
+*.parquet
+
+# Spark, Hive and Hudi runtime files
+spark-warehouse/
+metastore_db/
+derby.log
+.hoodie/
+*.crc
+spark-events/
+checkpoints/
+*.log
+
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
