@@ -166,6 +166,55 @@ services:
     networks:
       - taxi-network
 
+
+  # ==========================
+  # STREAMLIT DASHBOARD
+  # ==========================
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+
+    image: taxi-dashboard:3.5.1
+
+    container_name: taxi-dashboard
+
+    command:
+      - streamlit
+      - run
+      - app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+
+    environment:
+      PYTHONPATH: /opt/spark/python/lib/pyspark.zip:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: "${minio_user}"
+      MINIO_SECRET_KEY: "${minio_psw}"
+
+      SPARK_MASTER: spark://spark-master:7077
+      SPARK_DRIVER_HOST: dashboard
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    volumes:
+      - ./dashboard:/workspace/dashboard
+      - ./data/reference:/workspace/data/reference:ro
+
+    working_dir: /workspace/dashboard
+
+    depends_on:
+      - spark-master
+      - spark-worker
+      - minio
+
+    networks:
+      - taxi-network
+
+    restart: unless-stopped
+
+
 # ==========================
 # NETWORK
 # ==========================

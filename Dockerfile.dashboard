@@ -1,0 +1,13 @@
+FROM apache/spark:3.5.1-python3
+
+USER root
+WORKDIR /workspace/dashboard
+
+COPY dashboard/requirements.txt /tmp/dashboard-requirements.txt
+RUN python3 -m pip install --no-cache-dir --upgrade pip==24.3.1 \
+    && python3 -m pip install --no-cache-dir -r /tmp/dashboard-requirements.txt
+
+ENV PYSPARK_PYTHON=python3
+ENV PYTHONPATH=/opt/spark/python/lib/pyspark.zip:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
+
+EXPOSE 8501
