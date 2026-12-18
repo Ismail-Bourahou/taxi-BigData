@@ -1,4 +1,4 @@
-# NYC Yellow Taxi Demand Analysis
+# NYC Taxi Analytics Big Data
 
 I built a local data pipeline to answer two questions about New York City yellow taxis: **Where do passengers start their trips, and when is demand highest?** I replayed three months of historical trip records through Kafka, processed them with PySpark, and built hourly and daily demand tables in Apache Hudi.
 
@@ -123,3 +123,25 @@ Both Gold tables reproduce the Silver trip counts for every month. To check this
 | **Total** | **11,059,964** | **11,059,964** | **11,059,964** |
 
 To finish, save the notebooks, stop any active streaming queries and Spark sessions, then run `docker compose stop`. The Kafka and MinIO volumes remain available for the next session.
+
+## Modèles et tableau de bord
+
+Les notebooks complémentaires utilisent les tables Silver pour l'analyse prédictive :
+
+| Notebook | Objectif |
+| --- | --- |
+| `9_MLlib.ipynb` | Exploration MLlib et segmentation de profils de demande par zone. |
+| `10_regression_duree.ipynb` | Comparer une régression linéaire et une forêt aléatoire pour estimer la durée d'un trajet. Le notebook utilise trois jours sélectionnables de janvier 2026. |
+| `11_kmeans_zones_demande.ipynb` | Regrouper les zones par niveau moyen de départs avec K-Means sur trois jours sélectionnés de janvier 2026. |
+| `12_regression_tarif.ipynb` | Comparer deux modèles de régression pour estimer le tarif (`fare_amount`) sur trois jours sélectionnables de janvier 2026. |
+
+Les notebooks `10` à `12` lisent les données dans `s3a://silver/trips/`. Exécutez d'abord les étapes Bronze et Silver ci-dessus. Les périodes de trois jours sont définies dans `SELECTED_DATES` et peuvent être modifiées dans chaque notebook.
+
+Le dashboard Streamlit propose des filtres interactifs par mois, arrondissement, date, heure et week-end, ainsi que des vues temporelles, géographiques et financières. Dans l’onglet Zones, une carte interactive colore les polygones des zones TLC selon les départs, la durée moyenne ou le revenu. Elle utilise les géométries publiques NYC Open Data, conservées dans `data/reference/taxi_zones.geojson`. Pour le construire et le démarrer :
+
+```powershell
+docker compose build dashboard
+docker compose up -d dashboard
+```
+
+Il est disponible sur [localhost:8501](http://localhost:8501). Le dashboard lit Silver depuis MinIO via Spark.
